@@ -11,6 +11,9 @@ import org.springframework.security.crypto.password.*;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.authentication.*;
 
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 @Configuration
 @EnableMethodSecurity
@@ -34,13 +37,31 @@ public class SecurityConfig {
         return cfg.getAuthenticationManager();
     }
 
+    // ⭐ CORS ALLOW LOCALHOST:4200
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.addAllowedOrigin("http://localhost:4200");
+        config.addAllowedHeader("*");
+        config.addAllowedMethod("*");
+        config.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+
     @Bean
     public SecurityFilterChain chain(HttpSecurity http) throws Exception {
 
         http.csrf(csrf -> csrf.disable())
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
 
-                        // ⭐ Anyone can access
+                        // ⭐ Public API (required for Angular home page)
+                        .requestMatchers("/api/customer/public/**").permitAll()
+
+                        // ⭐ Auth routes allowed
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/bookings/guest/**").permitAll()
 
@@ -51,7 +72,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/bookings/user/**").hasRole("CUSTOMER")
                         .requestMatchers("/api/bookings/my").hasRole("CUSTOMER")
 
-                        // ⭐ Everything else needs authentication
+                        // ⭐ Everything else needs login
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter(), UsernamePasswordAuthenticationFilter.class);

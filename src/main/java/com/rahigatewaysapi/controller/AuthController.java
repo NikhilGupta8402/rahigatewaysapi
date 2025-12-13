@@ -5,6 +5,8 @@ import com.rahigatewaysapi.entity.UserRegistration;
 import com.rahigatewaysapi.repository.UserRegistrationRepository;
 import com.rahigatewaysapi.security.JwtUtil;
 
+import java.util.Map;
+
 import org.springframework.security.authentication.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -26,15 +28,24 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public String login(@RequestBody LoginRequest req) {
+    public Map<String, Object> login(@RequestBody LoginRequest req) {
 
         authManager.authenticate(
-                new UsernamePasswordAuthenticationToken(req.getEmail(), req.getPassword())
+            new UsernamePasswordAuthenticationToken(req.getEmail(), req.getPassword())
         );
 
         UserRegistration user = userRepo.findByEmail(req.getEmail())
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        return jwtUtil.generateToken(user.getEmail(), user.getRole());
+        String token = jwtUtil.generateToken(user.getEmail(), user.getRole());
+
+        return Map.of(
+            "token", token,
+            "role", user.getRole(),
+            "userId", user.getUserID(),
+            "firstName", user.getFirstName(),
+            "lastName", user.getLastName()
+        );
     }
+
 }

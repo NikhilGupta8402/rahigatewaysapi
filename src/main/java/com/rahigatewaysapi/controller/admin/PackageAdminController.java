@@ -1,16 +1,14 @@
 package com.rahigatewaysapi.controller.admin;
 
-import com.rahigatewaysapi.entity.PackageEntity;
-import com.rahigatewaysapi.service.FileStorageService;
-import com.rahigatewaysapi.service.PackageService;
-
-import lombok.RequiredArgsConstructor;
-
-import org.springframework.beans.factory.annotation.Autowired;
+import com.rahigatewaysapi.dto.PackageAdminDto;
+import com.rahigatewaysapi.service.PackageAdminService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.util.Base64;
 import java.util.List;
 
 @RestController
@@ -18,35 +16,67 @@ import java.util.List;
 @PreAuthorize("hasRole('ADMIN')")
 public class PackageAdminController {
 
-    private final PackageService service;
-    private final FileStorageService fileStorageService;
+    private final PackageAdminService service;
 
-    @Autowired
-    public PackageAdminController(PackageService service, FileStorageService fileStorageService) {
-		this.service = service;
-		this.fileStorageService = fileStorageService;
-	}
-    
-    @GetMapping("/all")
-    public List<PackageEntity> all() { return service.getAll(); }
-
-    @PostMapping("/create")
-    public PackageEntity create(@RequestBody PackageEntity p) { return service.create(p); }
-
-    @PutMapping("/update/{id}")
-    public PackageEntity update(@PathVariable String id, @RequestBody PackageEntity p) {
-        return service.update(id, p);
+    public PackageAdminController(PackageAdminService service) {
+        this.service = service;
     }
 
-    @DeleteMapping("/delete/{id}")
-    public void delete(@PathVariable String id) { service.delete(id); }
+    @GetMapping("/all")
+    public List<PackageAdminDto> all() {
+        return service.getAll();
+    }
 
-    @PostMapping("/{id}/upload-image")
-    public PackageEntity uploadImage(
-            @PathVariable String id,
-            @RequestParam("file") MultipartFile file
-    ) {
-        String imageUrl = fileStorageService.saveFile(file);
-        return service.uploadImage(id, imageUrl);
+    @GetMapping("/{id}")
+    public PackageAdminDto one(@PathVariable String id) {
+        return service.getOne(id);
+    }
+
+    @PostMapping(
+            value = "/create",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+        )
+        public PackageAdminDto create(
+                @ModelAttribute PackageAdminDto dto, // fields from form-data
+                @RequestPart(value = "imageFile", required = false) MultipartFile imageFile
+        ) {
+            // If you want to use file bytes instead of Base64 in dto:
+            if (imageFile != null && !imageFile.isEmpty()) {
+                try {
+                    String base64 = Base64.getEncoder()
+                                          .encodeToString(imageFile.getBytes());
+                    dto.setImageDataBase64(base64);
+                } catch (IOException e) {
+                    throw new RuntimeException("Failed to read image file", e);
+                }
+            }
+
+            return service.create(dto);
+        }
+
+        @PutMapping(
+            value = "/update/{id}",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+        )
+        public PackageAdminDto update(@PathVariable String id,
+                                      @ModelAttribute PackageAdminDto dto,
+                                      @RequestPart(value = "imageFile", required = false) MultipartFile imageFile) {
+
+            if (imageFile != null && !imageFile.isEmpty()) {
+                try {
+                    String base64 = Base64.getEncoder()
+                                          .encodeToString(imageFile.getBytes());
+                    dto.setImageDataBase64(base64);
+                } catch (IOException e) {
+                    throw new RuntimeException("Failed to read image file", e);
+                }
+            }
+
+            return service.update(id, dto);
+        }
+
+    @DeleteMapping("/delete/{id}")
+    public void delete(@PathVariable String id) {
+        service.delete(id);
     }
 }
